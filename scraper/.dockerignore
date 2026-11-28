@@ -1,0 +1,6 @@
+# Files Docker never copies into the image. .env holds your secrets.
+.env
+__pycache__
+*.pyc
+.venv
+venv

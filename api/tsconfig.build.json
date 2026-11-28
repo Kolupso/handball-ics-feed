@@ -1,0 +1,6 @@
+{
+  // Used only for the Docker build: the same settings as tsconfig.json,
+  // but the test files are left out, so dist/ holds only the app.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts"]
+}

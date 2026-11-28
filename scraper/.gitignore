@@ -1,0 +1,5 @@
+# Your secrets for the scraper. Never commit them.
+.env
+__pycache__/
+.venv/
+venv/

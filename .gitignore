@@ -1,0 +1,24 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+
+# Secrets in any folder: .env files (the .env.example templates are committed on purpose)
+.env
+
+# VS Code settings
+.vscode/
+
+# Secrets (never push these)
+credentials.json
+token.json
+
+# OS-specific junk
+.DS_Store
+Thumbs.db
+
+handball.py
+view.txt
+tunnel.env

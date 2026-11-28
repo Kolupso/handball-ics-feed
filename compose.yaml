@@ -1,0 +1,66 @@
+# Everything that runs on the Pi. Start it with:  docker compose up -d --build
+# Phase 6 added the tunnel, Phase 7 the scraper.
+
+services:
+  api:
+    build: ./api                 # build the image from api/Dockerfile
+    image: handball-api          # the name the built image gets
+    restart: unless-stopped      # start again after a crash or a reboot, unless you stopped it yourself
+    env_file: ./api/.env         # your settings and secrets; this file stays on the Pi and is never committed
+    environment:
+      PORT: "3000"               # fixed inside the container; the line below decides the port on the Pi
+    ports:
+      # <address>:<port on the Pi>:<port in the container>. 127.0.0.1 means only the Pi itself can connect,
+      # not the rest of your home network (Docker would otherwise open it past the Pi's firewall).
+      # The tunnel below talks to the API inside Docker's own network and does not use this.
+      # To test from your PC anyway:  ssh -L 3000:localhost:3000 <user>@<pi>  and open http://localhost:3000
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      # Docker asks /health every 30 seconds. The slim image has no curl, so Node itself does the request.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      # Keep at most 3 log files of 10 MB each, so the logs cannot fill up or wear out the SD card.
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Cloudflare Tunnel: makes an OUTGOING connection from the Pi to Cloudflare and keeps it open.
+  # Requests to https://cal.<your domain> travel down that connection to the API.
+  # Nothing is opened on your router, and your home IP address stays hidden.
+  tunnel:
+    # A fixed version, so a rebuild never surprises you. Newer ones: https://hub.docker.com/r/cloudflare/cloudflared/tags
+    image: cloudflare/cloudflared:2026.10.7
+    restart: unless-stopped
+    # "run" connects the tunnel. Which tunnel, and where its traffic goes, is set up in the Cloudflare
+    # dashboard; the token tells cloudflared which tunnel it is. --no-autoupdate because Docker updates it, not itself.
+    command: tunnel --no-autoupdate run
+    env_file: ./tunnel.env       # holds TUNNEL_TOKEN=...; stays on the Pi and is never committed
+    depends_on:
+      api:
+        condition: service_healthy   # wait until the API answers /health before opening the tunnel
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # The scraper: reads the match lists on sofabold.dk and upserts them into Supabase.
+  # It scrapes once when the container starts, then every SCRAPE_EVERY_HOURS hours.
+  # It does not need the API or the tunnel, and they don't need it: they only meet in Supabase.
+  scraper:
+    build: ./scraper             # build the image from scraper/Dockerfile
+    image: handball-scraper
+    restart: unless-stopped
+    env_file: ./scraper/.env     # SUPABASE_URL and SUPABASE_SERVICE_KEY; stays on the Pi and is never committed
+    environment:
+      SCRAPE_EVERY_HOURS: "24"   # how often to scrape: once a day
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,7 @@
+# Files Docker never copies into the image.
+# .env holds your secrets: it must never end up inside an image.
+.env
+node_modules
+dist
+npm-debug.log
+.git
